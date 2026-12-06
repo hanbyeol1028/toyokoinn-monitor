@@ -1,0 +1,42 @@
+name: Toyoko Inn Vacancy Monitor
+
+on:
+  schedule:
+    # 15분마다 실행 (UTC 기준, 실제 실행은 수 분 지연될 수 있음)
+    - cron: "*/15 * * * *"
+  # GitHub Actions 탭에서 수동으로 즉시 테스트하기 위한 트리거
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-vacancy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run vacancy check script
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python check_vacancy.py
+
+      - name: Commit status change if updated
+        run: |
+          if [ -n "$(git status --porcelain status.txt)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add status.txt
+            git commit -m "Update vacancy status"
+            git push
+          fi
